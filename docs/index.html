@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Which Content Pages Should Editors Review First? Leakage-Controlled Ranking for Human-in-the-Loop Content Refresh</title>
+  <meta name="description" content="Applied Search Intelligence research paper evaluating leak-free pre-outcome models, 90-day visibility rules, and client-grouped validation across 30,000 pseudonymized pages.">
+  <meta name="author" content="CloversXisel">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="paper-header">
+    <div class="header-inner">
+      <div class="track-kicker">Applied Search Intelligence · FlyRank Internship 2026</div>
+      <h1>Which Content Pages Should Editors Review First? Leakage-Controlled Prioritization for Human-in-the-Loop Content Refresh</h1>
+      <p class="paper-subtitle">
+        Controlled out-of-fold ablation of pre-outcome editorial metadata, 90-day search visibility rules, and client-grouped validation across 30,000 pseudonymized content items.
+      </p>
+
+      <dl class="paper-meta">
+        <div class="meta-item">
+          <dt>Author</dt>
+          <dd>CloversXisel</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Date</dt>
+          <dd>November 2026</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Track</dt>
+          <dd>Applied Search Intelligence (FlyRank Internship 2026)</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Executed Dataset</dt>
+          <dd class="mono">30,000 pages × 32 clients (seed=42)</dd>
+        </div>
+      </dl>
+
+      <nav class="action-links" aria-label="Primary repository links">
+        <a class="action-link action-link-primary" href="https://github.com/CloversXisel/Flyrank-Internship2026" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+        <a class="action-link" href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/capstone.ipynb" target="_blank" rel="noopener noreferrer">Capstone Notebook</a>
+        <a class="action-link" href="#reproducibility">Reproducibility</a>
+        <a class="action-link" href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/outputs/prototype_report.md" target="_blank" rel="noopener noreferrer">Evaluation Report</a>
+        <a class="action-link" href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/outputs/playbook_metrics.json" target="_blank" rel="noopener noreferrer">Playbook JSON</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-shell">
+    <aside class="toc-sidebar" aria-label="Table of Contents">
+      <nav class="toc">
+        <div class="toc-title">Contents</div>
+        <ol>
+          <li><a href="#abstract"><span class="toc-num">1</span>Abstract &amp; Takeaways</a></li>
+          <li><a href="#introduction"><span class="toc-num">2</span>Introduction &amp; Framing</a></li>
+          <li><a href="#data-contract"><span class="toc-num">3</span>Data, Contract &amp; Provenance</a></li>
+          <li><a href="#methodology"><span class="toc-num">4</span>Methodology &amp; Quarantine</a></li>
+          <li><a href="#results"><span class="toc-num">5</span>Results &amp; Ablation</a></li>
+          <li><a href="#error-analysis"><span class="toc-num">6</span>Error Analysis &amp; Limits</a></li>
+          <li><a href="#recommendations"><span class="toc-num">7</span>HITL Action Playbook</a></li>
+          <li><a href="#reproducibility"><span class="toc-num">8</span>Reproducibility &amp; Artifacts</a></li>
+          <li><a href="#acknowledgments"><span class="toc-num">9</span>Acknowledgments &amp; Credit</a></li>
+        </ol>
+      </nav>
+    </aside>
+
+    <main class="paper-main">
+      <details class="toc-mobile">
+        <summary>Table of Contents (9 Sections)</summary>
+        <ol>
+          <li><a href="#abstract">Abstract &amp; Key Empirical Takeaways</a></li>
+          <li><a href="#introduction">Introduction &amp; Problem Formulation</a></li>
+          <li><a href="#data-contract">Data, Contract &amp; Provenance</a></li>
+          <li><a href="#methodology">Methodology &amp; Leakage Quarantine</a></li>
+          <li><a href="#results">Experimental Results &amp; Controlled Ablation</a></li>
+          <li><a href="#error-analysis">Error Analysis, Negative Findings &amp; Limitations</a></li>
+          <li><a href="#recommendations">Ranked Recommendations &amp; HITL Playbook</a></li>
+          <li><a href="#reproducibility">Reproducibility &amp; Open Artifacts</a></li>
+          <li><a href="#acknowledgments">Acknowledgments &amp; Data Credit</a></li>
+        </ol>
+      </details>
+
+      <!-- SECTION 1: ABSTRACT -->
+      <section id="abstract" aria-labelledby="abstract-heading">
+        <div class="abstract-box">
+          <div class="abstract-label" id="abstract-heading">1. Abstract</div>
+          <p>
+            Editorial and SEO teams cannot manually audit tens of thousands of published articles, raising the question of whether observable content metadata and trailing search signals can rank current-state declining pages for human review more effectively than rule-based heuristics.
+            On the anonymized 30,000-page FlyRank starter slice (<code>44</code> columns, <code>32</code> pseudonymized clients, <code>54.21%</code> / <code>16,262</code> declining base rate), we verify that 90-day traffic totals overlap the 30-day trend comparison window (<code>0</code> containment violations across <code>30,000</code> rows) and therefore frame the task strictly as current-state decline identification and human-in-the-loop (HITL) decision-support ranking rather than future forecasting or causal uplift estimation.
+            We quarantine strictly pre-outcome metadata (<code>Tier-1</code>, <code>21</code> features) from co-temporal 90-day diagnostic signals (<code>Tier-2</code>, <code>+28</code> features), benchmark split-isolated <code>LogisticRegression</code> and <code>RandomForestClassifier</code> pipelines against the fixed-threshold ML-07 baseline under 5-fold client-grouped <code>StratifiedGroupKFold</code> (<code>0</code> client overlap), and evaluate a locked-in Hybrid (<code>70/30</code>) blend combining Tier-1 Logistic Regression probabilities with normalized ML-07 visibility rules.
+            Under client-grouped out-of-fold validation, Tier-1 <code>LogisticRegression</code> lifts <code>P@50</code> to <code>0.6600</code> and <code>P@100</code> to <code>0.6400</code> (versus <code>0.4600</code> and <code>0.4400</code> for the ML-07 rule baseline and <code>0.5421</code> random base rate), while the Hybrid (<code>70/30</code>) blend achieves the highest <code>P@20</code> (<code>0.6000</code>) across all three candidate scoring modes and raises <code>ROC-AUC</code> over Tier-1 <code>LogisticRegression</code> (<code>0.5648 &rarr; 0.5784</code>, near Tier-1 <code>RandomForestClassifier</code>&rsquo;s <code>0.5795</code>) by trading strict Tier-1 purity in its 30% baseline visibility weight to surface high-impact <code>10k&ndash;310k</code> impression pages.
+            Operationalized across <code>30,000</code> pages, the Hybrid triage playbook protects <code>44.3%</code> (<code>13,298</code>) of low-visibility or healthy inventory from unnecessary edits under <code>monitor</code> while routing <code>7,067</code> <code>High</code>-confidence items to targeted review, yet remains bounded by single-snapshot observability and an <code>87.8%</code> (<code>26,354 / 30,000</code>) CMS bulk-update batch-clustering artifact that requires mandatory human verification.
+          </p>
+        </div>
+
+        <div class="kpi-strip" aria-label="Key Empirical Takeaways">
+          <div class="kpi-tile">
+            <div class="kpi-label">Hybrid (70/30) P@20</div>
+            <div class="kpi-value">0.6000</div>
+            <div class="kpi-sub">Highest P@20 across candidate scoring modes (<code>0.5421</code> base rate; <code>0.5500</code> baseline); surfaces <code>10k&ndash;310k</code> imp pages.</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Tier-1 LR P@50</div>
+            <div class="kpi-value">0.6600</div>
+            <div class="kpi-sub"><code>+20.0 pp</code> over ML-07 baseline (<code>0.4600</code>) and <code>P@100 = 0.6400</code> under <code>0</code>-overlap client grouping.</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">Client-Split Inflation</div>
+            <div class="kpi-value">0.7400 &rarr; 0.9600</div>
+            <div class="kpi-sub">Un-grouped <code>StratifiedKFold</code> inflates Tier-2 RF P@50 by <code>+22.0 pp</code> via client memorization (Tier-1 RF: <code>0.5600 &rarr; 0.8600</code>).</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="kpi-label">CMS Batch Clustering</div>
+            <div class="kpi-value">87.8%</div>
+            <div class="kpi-sub"><code>26,354 / 30,000</code> rows share just 5 <code>days_since_last_update</code> ages (<code>20d</code>, <code>104d</code>, <code>22d</code>, <code>8d</code>, <code>13d</code>), driving FP cohorts.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: INTRODUCTION -->
+      <section id="introduction" aria-labelledby="intro-heading">
+        <h2 id="intro-heading"><span class="sec-num">2</span>Introduction &amp; Problem Formulation</h2>
+        <p>
+          An editorial team managing 30,000 published articles across 32 client portfolios cannot inspect every URL manually. In the FlyRank starter dataset, <code>16,262</code> items (<code>54.21%</code>) show a current-state decline, yet search demand concentrates in a thin tail. Trailing 90-day impressions average <code>5,200.4</code> against a median of <code>731.0</code> (skewness <code>11.38</code>, 99th percentile <code>73,505.8</code>), while 90-day clicks sit at a median of <code>1.0</code> (mean <code>16.10</code>, skewness <code>18.35</code>).
+        </p>
+        <p>
+          Standard SEO heuristics fail on this distribution. Sorting by age or thin word count targets the wrong inventory because, in these 30,000 rows, older and shorter pages actually declined less often than newer, longer ones. Conversely, ranking strictly by raw impression volume pushes healthy <code>stable</code> and <code>up</code> pages to the top, dragging top-50 baseline precision down to <code>0.4600</code>, nearly nine percentage points below random selection (<code>0.5421</code>).
+        </p>
+        <p>
+          Review errors carry lopsided capacity costs. False positives waste finite editorial hours auditing low-visibility pages (median <code>54</code> impressions among low-demand inventory) or articles already gaining traffic. False negatives leave <code>10k&ndash;310k</code> impression pages losing clicks without review. A ranking queue solves the triage order, not the editing decision itself.
+        </p>
+
+        <div class="callout">
+          <div class="callout-title">Epistemic Scope: Decision Support Only</div>
+          <p>
+            Because the dataset is a single 90-day snapshot with no post-edit outcomes, this study frames the task as <strong>current-state decline identification and human-in-the-loop (HITL) decision-support ranking</strong>. Every reported finding is <em>observed</em>, <em>measured</em>, and <em>directional</em>. We make no claim of causal traffic recovery, automated rewriting, future forecasting, or &ldquo;predicting Google&rsquo;s ranking algorithm.&rdquo;
+          </p>
+        </div>
+      </section>
+
+      <!-- SECTION 3: DATA, CONTRACT & PROVENANCE -->
+      <section id="data-contract" aria-labelledby="data-heading">
+        <h2 id="data-heading"><span class="sec-num">3</span>Data, Contract &amp; Provenance</h2>
+        <p>
+          Every experiment runs verbatim on the bundled anonymized starter slice, <code>data/raw/content_refresh_anonymized.csv</code>. The file holds <code>30,000</code> unique pseudonymized pages (<code>content_id</code>, <code>0</code> duplicates) across <code>32</code> pseudonymized clients (<code>client_id</code>, ranging from <code>3</code> to <code>7,008</code> pages per client, median <code>567</code>) and <code>44</code> raw columns. All rows pass the eligibility filter of <code>impressions_90d &gt;= 1</code> and <code>content_age_days &gt;= 90</code> (<code>dropped_ineligible_rows = 0</code>), spanning <code>content_age_days</code> from <code>90d</code> to <code>564d</code>. Notably, all <code>492</code> rows in <code>age_tier == "31-90"</code> sit exactly at the <code>90d</code> floor.
+        </p>
+        <p>
+          Across <code>trend_direction</code>, observed movement splits into <code>down</code> (<code>16,262</code> / <code>54.21%</code>, median <code>trend_pct = -55.6%</code>), <code>stable</code> (<code>5,962</code> / <code>19.87%</code>, median <code>-3.8%</code>), <code>up</code> (<code>4,388</code> / <code>14.63%</code>, median <code>+62.55%</code>), <code>new</code> (<code>2,236</code> / <code>7.45%</code>), and <code>flat</code> (<code>1,152</code> / <code>3.84%</code>). Defining <code>is_declining_label = (trend_direction == "down")</code> yields <code>16,262</code> positives (<code>54.21%</code> base rate) and <code>13,738</code> non-declining pages (<code>45.79%</code>).
+        </p>
+
+        <h3>Verified Data Contract &amp; Anomaly Remediation</h3>
+        <p>
+          <code>data_pipeline.load_and_validate()</code> verifies all <code>44</code> columns (partitioned disjointly into <code>2</code> identifiers, <code>8</code> target-derived fields, <code>17</code> Tier-1 columns, and <code>17</code> Tier-2 columns) and fixes four structural data hazards before any split:
+        </p>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 1.</strong> Executed data contract checks and anomaly guards verified on <code>data/raw/content_refresh_anonymized.csv</code> (<code>n = 30,000</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Contract Check / Anomaly</th>
+                <th scope="col" class="num">Observed Count</th>
+                <th scope="col">Verified Mechanism &amp; Remediation Applied</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Sentinel rank-0 distortion</strong><br><code>avg_position == 0</code></td>
+                <td class="num">1,205</td>
+                <td>Raw <code>avg_position == 0</code> denotes missing position data (all <code>1,205</code> rows were mislabeled <code>top_3</code> in raw <code>position_tier</code> and declined at <code>0.66%</code>). Recoded to <code>NaN</code> with <code>is_unranked = 1</code> and <code>has_position_data = 0</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Patterned missingness</strong><br><code>word_count</code> / keyword fields</td>
+                <td class="num">7,699 / 2,468</td>
+                <td>All <code>7,699</code> missing <code>word_count</code>/<code>char_count</code> values belong to <code>keyword article</code> (<code>n=27,207</code>); <code>100%</code> of <code>feedly article</code> (<code>n=2,096</code>) plus <code>372</code> <code>keyword article</code> rows lack keyword fields. Preserved as <code>NaN</code> with pre-imputation flags (<code>has_word_count</code>, <code>has_keyword_data</code>, <code>has_intent</code>, <code>has_competition_level</code>) so imputation inside CV never encodes <code>content_type</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Rate ratios exceeding 100</strong><br><code>has_metric_anomaly == 1</code></td>
+                <td class="num">142</td>
+                <td>Rates use a <code>0&ndash;100</code> scale (<code>ctr = 0.76</code> equals <code>0.76%</code>). Independent numerators cause <code>119</code> rows with <code>scroll_rate &gt; 100</code> and <code>23</code> rows with <code>ai_traffic_pct &gt; 100</code>. Flagged explicitly without altering raw values.</td>
+              </tr>
+              <tr>
+                <td><strong>Strict raw column exclusions</strong><br>IDs, 30d trend, metadata</td>
+                <td class="num">12 cols</td>
+                <td>Dropped from all feature matrices: <code>2</code> pseudonymous keys (<code>content_id</code>, <code>client_id</code>), <code>8</code> target-derived/30d columns (<code>trend_direction</code>, <code>trend_pct</code>, <code>*_last_30d</code>, <code>*_prev_30d</code>), and <code>2</code> sparse metadata fields (<code>provider_used</code> <code>71.5%</code> missing; <code>model_used</code> <code>5,733</code> blank + <code>752</code> literal <code>"unknown"</code>).</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <strong>Future Longitudinal Scope:</strong> The gated FlyRank warehouse release (<code>FlyRank/internship-warehouse</code>, covering <code>78,835,655</code> daily rows across <code>104</code> clients and <code>519,606</code> content items) is referenced strictly as <em>future longitudinal validation</em> for testing <code>prior 90d &rarr; next 30d</code> forward labels. None of the experiments or metrics reported below were executed on that warehouse release.
+        </p>
+      </section>
+
+      <!-- SECTION 4: METHODOLOGY & LEAKAGE QUARANTINE -->
+      <section id="methodology" aria-labelledby="method-heading">
+        <h2 id="method-heading"><span class="sec-num">4</span>Methodology &amp; Leakage Quarantine</h2>
+
+        <h3>Temporal Overlap &amp; Two-Tier Feature Quarantine</h3>
+        <p>
+          The binary label <code>is_declining_label = (trend_direction == "down")</code> thresholds <code>trend_pct &lt; -20%</code> from <code>(impressions_last_30d - impressions_prev_30d) / impressions_prev_30d * 100</code>, comparing days <code>1&ndash;30</code> against days <code>31&ndash;60</code>. Containment checks verify that <code>impressions_last_30d + impressions_prev_30d &lt;= impressions_90d</code> holds across all <code>30,000 / 30,000</code> rows (<code>0</code> violations for impressions, clicks, and sessions alike). Because 90-day aggregates overlap the label window, they cannot enter a strictly pre-outcome feature set.
+        </p>
+        <p>
+          <code>data_pipeline.build_feature_sets()</code> separates features into two guarded tiers verified by <code>assert_no_leakage()</code>. <strong><code>tier1_leak_free</code></strong> (<code>21</code> raw and engineered features, <code>44</code> one-hot encoded columns) retains only pre-outcome keyword estimates (<code>search_volume</code>, <code>competition</code>, <code>cpc</code>, <code>log_search_volume</code>), static content properties (<code>word_count</code>, <code>char_count</code>, <code>content_type</code>, <code>main_intent</code>, <code>competition_level</code>), lifecycle age/freshness (<code>content_age_days</code>, <code>age_tier_order</code>, <code>days_since_last_update</code>, <code>update_lag_ratio</code>, plus their four buckets), and <code>4</code> pre-imputation flags. <strong><code>tier2_diagnostic</code></strong> (<code>+28</code> features, <code>49</code> total / <code>79</code> encoded columns) adds trailing 90-day GSC/GA4 volume totals, derived rates, <code>log1p</code> traffic transforms, and <code>7</code> diagnostic flags (<code>is_unranked</code>, <code>has_position_data</code>, <code>has_metric_anomaly</code>, <code>has_scroll_rate</code>, <code>has_clicks</code>, <code>has_ai_sessions</code>, <code>measurable_opportunity</code>). Tier-2 is used solely for controlled ablation and transparent HITL triage rules.
+        </p>
+        <p>
+          To verify the leakage guard empirically (<code>w03_feature_leakage_check.ipynb</code>), injecting <code>trend_pct</code> into the Tier-1 <code>LogisticRegression</code> matrix sends 5-fold <code>StratifiedGroupKFold</code> ROC-AUC from <code>0.5649</code> to <code>1.0000</code>, while <code>assert_no_leakage()</code> rejects any identifier, target-derived column, excluded metadata column, or Tier-2 column when <code>allow_tier2=False</code>.
+        </p>
+
+        <h3>ML-07 Rule Baseline, Split-Isolated Pipelines &amp; Validation</h3>
+        <p>
+          Our reference heuristic is the fixed-threshold ML-07 baseline in <code>hitl_engine.score_baseline(df)</code>, which uses zero fitted weights and zero target fields:
+        </p>
+        <div class="formula-box">
+          <div class="formula-label">ML-07 Fixed Rule Baseline (hitl_engine.score_baseline)</div>
+          <pre>baseline_action_score = log1p(impressions_90d) * signal_count * I(impressions_90d &gt;= 500)
+where signal_count = I(days_since_last_update &gt;= 180) + I(ctr &lt; 1.0) + I(4.0 &lt;= avg_position &lt;= 20.0)</pre>
+        </div>
+        <p>
+          Sentinel <code>avg_position == 0</code> rows are masked to <code>NaN</code> before checking <code>4.0 &lt;= avg_position &lt;= 20.0</code>, producing non-zero scores on <code>16,635 / 30,000</code> pages (observed max <code>33.089</code>), which are normalized onto <code>[0, 1]</code> via <code>max(30.0, max_val)</code>.
+        </p>
+        <p>
+          For learned models, <code>modeling_eval.build_candidate_models(random_state=42)</code> wraps balanced <code>LogisticRegression</code> (<code>max_iter=1000</code>, paired with in-fold <code>StandardScaler</code>) and <code>RandomForestClassifier</code> (<code>n_estimators=200</code>, <code>max_depth=10</code>, <code>min_samples_leaf=25</code>, <code>class_weight="balanced_subsample"</code>) inside <code>scikit-learn</code> <code>Pipeline</code> objects. Median numeric imputation, constant <code>"unknown"</code> categorical imputation, and one-hot encoding fit strictly on each training fold.
+        </p>
+        <p>
+          Primary validation runs <strong>5-fold <code>StratifiedGroupKFold</code> grouped by <code>client_id</code></strong> (fold validation sizes <code>[6658, 4600, 4598, 4679, 9465]</code>, <code>client_overlap_folds = 0</code>, <code>oof_exact_once = True</code>) to measure generalization to unseen client portfolios. A parallel 5-fold row-level <code>StratifiedKFold</code> (<code>[6000] * 5</code>, <code>client_overlap_folds = 5</code>) serves strictly as a <code>diagnostic_only</code> contrast to expose client memorization.
+        </p>
+        <div class="formula-box">
+          <div class="formula-label">Locked-In Production Scoring Equation (hitl_engine.build_hitl_queue)</div>
+          <pre>opportunity_score = 100 * (0.70 * P_tier1_LR + 0.30 * Baseline_ML07_norm)</pre>
+        </div>
+
+        <p>
+          Figure 1 traces the end-to-end data flow from raw validation through the split-isolated Tier-1 and ML-07 branches into human review, and Figure 2 details the temporal containment and client-grouping invariants that prevent evaluation leakage.
+        </p>
+
+        <figure class="figure-card">
+          <svg viewBox="0 0 1040 400" width="1040" height="400" role="img" aria-labelledby="fig1-svg-title fig1-svg-desc" xmlns="http://www.w3.org/2000/svg">
+            <title id="fig1-svg-title">End-to-End Leakage-Quarantined Hybrid (70/30) HITL Architecture</title>
+            <desc id="fig1-svg-desc">Vector pipeline diagram tracing 30,000 rows through data_pipeline.load_and_validate(), parallel Tier-1 Leak-Free LogisticRegression (0.70 weight) and ML-07 Visibility Baseline (0.30 weight) branches, Hybrid Fusion and Agreement Gate in hitl_engine.py, Ranked HITL Queue, and Mandatory Human Editorial Review.</desc>
+            <defs>
+              <marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1c1c1c"/>
+              </marker>
+              <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1f3a5f"/>
+              </marker>
+            </defs>
+            <rect x="0" y="0" width="1040" height="400" fill="#fdfdfd"/>
+
+            <!-- Col 1: Raw Snapshot -->
+            <rect x="14" y="138" width="142" height="114" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.3"/>
+            <rect x="14" y="138" width="142" height="28" fill="#f2f4f7" stroke="#1c1c1c" stroke-width="1.3"/>
+            <text x="85" y="156" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#1c1c1c">30,000-row Snapshot</text>
+            <text x="85" y="184" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" fill="#1c1c1c">32 clients · 44 cols</text>
+            <text x="85" y="203" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" fill="#3a3a3a">54.21% declining base</text>
+            <text x="85" y="222" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#595959">(16,262 / 30,000)</text>
+            <text x="85" y="240" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#595959">age &gt;= 90d, imp &gt;= 1</text>
+
+            <!-- Col 1 -> Col 2 -->
+            <line x1="156" y1="195" x2="178" y2="195" stroke="#1c1c1c" stroke-width="1.3" marker-end="url(#arrow-ink)"/>
+
+            <!-- Col 2: Data Pipeline -->
+            <rect x="180" y="124" width="186" height="142" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.3"/>
+            <rect x="180" y="124" width="186" height="36" fill="#f2f4f7" stroke="#1c1c1c" stroke-width="1.3"/>
+            <text x="273" y="140" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1f3a5f">data_pipeline.</text>
+            <text x="273" y="154" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1f3a5f">load_and_validate()</text>
+            <text x="192" y="180" font-family="JetBrains Mono, monospace" font-size="10" fill="#1c1c1c">rank-0 -&gt; NaN (1,205)</text>
+            <text x="192" y="199" font-family="Inter, sans-serif" font-size="10.5" fill="#1c1c1c">142 anomaly flags (&gt;100%)</text>
+            <text x="192" y="218" font-family="Inter, sans-serif" font-size="10.5" fill="#1c1c1c">12 cols dropped (IDs/30d)</text>
+            <text x="192" y="237" font-family="Inter, sans-serif" font-size="10.5" fill="#3a3a3a">NaN flags kept pre-split</text>
+            <text x="192" y="255" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#595959">0 ineligible dropped</text>
+
+            <!-- Col 2 -> Parallel Split -->
+            <polyline points="366,195 382,195 382,102 398,102" fill="none" stroke="#1f3a5f" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+            <polyline points="366,195 382,195 382,292 398,292" fill="none" stroke="#1c1c1c" stroke-width="1.4" marker-end="url(#arrow-ink)"/>
+
+            <!-- Col 3a: Tier-1 Leak-Free ML -->
+            <rect x="400" y="20" width="262" height="164" fill="#fdfdfd" stroke="#1f3a5f" stroke-width="1.6"/>
+            <rect x="400" y="20" width="262" height="28" fill="#1f3a5f"/>
+            <text x="531" y="38" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#fdfdfd">(a) Tier-1 Leak-Free ML (0.70 weight)</text>
+            <text x="531" y="66" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" fill="#1c1c1c">21 pre-outcome cols (zero 90d traffic)</text>
+            <line x1="422" y1="74" x2="640" y2="74" stroke="#e4e4e4" stroke-width="1"/>
+            <text x="531" y="92" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" fill="#1c1c1c">5-Fold StratifiedGroupKFold (client_id)</text>
+            <line x1="422" y1="100" x2="640" y2="100" stroke="#e4e4e4" stroke-width="1"/>
+            <text x="531" y="118" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" fill="#1c1c1c">In-fold Imputer + Scaler + OHE</text>
+            <line x1="422" y1="126" x2="640" y2="126" stroke="#e4e4e4" stroke-width="1"/>
+            <rect x="416" y="135" width="230" height="36" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1"/>
+            <text x="531" y="152" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" font-weight="700" fill="#1f3a5f">LogisticRegression OOF P(decline)</text>
+            <text x="531" y="166" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.4" fill="#3a3a3a">P@50 = 0.6600 | ROC-AUC = 0.5648</text>
+
+            <!-- Col 3b: ML-07 Visibility Baseline -->
+            <rect x="400" y="210" width="262" height="164" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.3"/>
+            <rect x="400" y="210" width="262" height="28" fill="#f2f4f7" stroke="#1c1c1c" stroke-width="1.3"/>
+            <text x="531" y="228" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#1c1c1c">(b) ML-07 Visibility Baseline (0.30 weight)</text>
+            <rect x="414" y="248" width="234" height="44" fill="#f5f6f7" stroke="#d4d4d4" stroke-width="1"/>
+            <text x="531" y="265" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#1c1c1c">log1p(impressions_90d) * signal_count</text>
+            <text x="531" y="282" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.6" fill="#1c1c1c">* (impressions_90d &gt;= 500)</text>
+            <text x="531" y="311" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#3a3a3a">3 signals: stale (&gt;=180d), ctr (&lt;1%), pos [4,20]</text>
+            <rect x="416" y="325" width="230" height="36" fill="#f5f6f7" stroke="#1c1c1c" stroke-width="1"/>
+            <text x="531" y="342" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="700" fill="#1c1c1c">Normalized Baseline [0, 1]</text>
+            <text x="531" y="356" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">P@50 = 0.4600 | ROC-AUC = 0.5527</text>
+
+            <!-- Col 3 -> Col 4 Merge -->
+            <polyline points="662,102 676,102 676,195 688,195" fill="none" stroke="#1f3a5f" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+            <polyline points="662,292 676,292 676,195 688,195" fill="none" stroke="#1c1c1c" stroke-width="1.4" marker-end="url(#arrow-ink)"/>
+
+            <!-- Col 4: Hybrid Fusion & Agreement Gate -->
+            <rect x="690" y="92" width="182" height="206" fill="#fdfdfd" stroke="#1f3a5f" stroke-width="1.6"/>
+            <rect x="690" y="92" width="182" height="44" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.4"/>
+            <text x="781" y="110" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.2" font-weight="700" fill="#1f3a5f">Hybrid Fusion &amp;</text>
+            <text x="781" y="125" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.2" font-weight="700" fill="#1f3a5f">Agreement Gate</text>
+            <text x="781" y="153" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600" fill="#1f3a5f">hitl_engine.py</text>
+            <rect x="700" y="164" width="162" height="38" fill="#f5f6f7" stroke="#d4d4d4" stroke-width="1"/>
+            <text x="781" y="179" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#1c1c1c">opportunity_score</text>
+            <text x="781" y="194" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">100*(0.70*P + 0.30*B)</text>
+            <text x="781" y="220" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#1c1c1c">Confidence Tier</text>
+            <text x="781" y="236" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" fill="#3a3a3a">High / Medium / Low</text>
+            <text x="781" y="255" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.5" font-weight="600" fill="#1c1c1c">Reason Codes</text>
+            <text x="781" y="271" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#595959">|p - b| &gt; 0.40 -&gt; Low</text>
+            <text x="781" y="287" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#595959">P@20 = 0.6000</text>
+
+            <!-- Col 4 -> Col 5 Top -->
+            <polyline points="872,195 884,195 884,118 896,118" fill="none" stroke="#1f3a5f" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+            <!-- Col 5 Top: Ranked HITL Queue -->
+            <rect x="898" y="54" width="130" height="128" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.3"/>
+            <rect x="898" y="54" width="130" height="28" fill="#f2f4f7" stroke="#1c1c1c" stroke-width="1.3"/>
+            <text x="963" y="72" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1c1c1c">Ranked HITL Queue</text>
+            <text x="963" y="100" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.2" fill="#1c1c1c">30,000 rows exported</text>
+            <text x="963" y="119" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="600" fill="#1f3a5f">44.3% monitor</text>
+            <text x="963" y="135" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#3a3a3a">(13,298 protected)</text>
+            <text x="963" y="155" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="600" fill="#1c1c1c">Top-K: 10k-310k imp</text>
+            <text x="963" y="171" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#595959">High pool: 7,067</text>
+
+            <!-- Col 5 Top -> Col 5 Bottom -->
+            <line x1="963" y1="182" x2="963" y2="220" stroke="#1f3a5f" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+            <!-- Col 5 Bottom: Mandatory Human Review -->
+            <rect x="898" y="222" width="130" height="124" fill="#fdfdfd" stroke="#1f3a5f" stroke-width="1.8"/>
+            <rect x="898" y="222" width="130" height="36" fill="#1f3a5f"/>
+            <text x="963" y="238" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" font-weight="700" fill="#fdfdfd">Mandatory Human</text>
+            <text x="963" y="252" text-anchor="middle" font-family="Inter, sans-serif" font-size="10.8" font-weight="700" fill="#fdfdfd">Editorial Review</text>
+            <text x="963" y="276" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" fill="#1c1c1c">1. Live SERP intent</text>
+            <text x="963" y="293" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" fill="#1c1c1c">2. Crawl / cannibaliz.</text>
+            <text x="963" y="310" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.8" fill="#1c1c1c">3. CMS batch check</text>
+            <text x="963" y="334" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="700" fill="#1f3a5f">"No Auto-Publish"</text>
+          </svg>
+          <figcaption>
+            <strong>Figure 1. End-to-End Leakage-Quarantined Hybrid (70/30) HITL Architecture.</strong>
+            All <code>30,000</code> rows pass through <code>data_pipeline.load_and_validate()</code> (recoding <code>1,205</code> rank-0 sentinels to <code>NaN</code>, flagging <code>142</code> rate anomalies, and dropping <code>12</code> identifier, 30d-window, and sparse metadata columns) before splitting into strictly pre-outcome Tier-1 Logistic Regression (<code>0.70</code> weight, <code>P@50 = 0.6600</code>) and ML-07 visibility rules (<code>0.30</code> weight). <code>hitl_engine.py</code> fuses both streams into <code>opportunity_score</code>, flags disagreements above <code>0.40</code> as <code>Low</code> confidence, deflects <code>44.3%</code> to <code>monitor</code>, and routes visible candidates to mandatory human inspection.
+          </figcaption>
+        </figure>
+
+        <figure class="figure-card">
+          <svg viewBox="0 0 960 356" width="960" height="356" role="img" aria-labelledby="fig2-svg-title fig2-svg-desc" xmlns="http://www.w3.org/2000/svg">
+            <title id="fig2-svg-title">Temporal Window Overlap and Client-Split Integrity</title>
+            <desc id="fig2-svg-desc">Two-panel vector diagram. Panel A shows prev_30d and last_30d nested inside 90-day aggregates across 30,000 of 30,000 rows versus quarantined Tier-1 metadata. Panel B contrasts StratifiedKFold with mixed client IDs (Tier-2 RF P@50 = 0.9600) against disjoint StratifiedGroupKFold client blocks (honest Tier-2 RF P@50 = 0.7400).</desc>
+            <defs>
+              <marker id="arrow-fig2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1c1c1c"/>
+              </marker>
+            </defs>
+            <rect x="0" y="0" width="960" height="356" fill="#fdfdfd"/>
+
+            <!-- Panel A -->
+            <text x="20" y="28" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#1c1c1c">Panel A: Temporal Window Overlap (30,000 / 30,000 rows)</text>
+            <text x="20" y="45" font-family="Inter, sans-serif" font-size="10.5" fill="#595959">90d aggregates contain both 30d label sub-windows; Tier-1 stays pre-outcome.</text>
+
+            <!-- Tier-1 bar -->
+            <rect x="38" y="64" width="406" height="44" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.5"/>
+            <text x="241" y="83" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1f3a5f">Tier-1 Leak-Free Metadata (21 quarantined features)</text>
+            <text x="241" y="99" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#3a3a3a">age, update_lag, word_count, keyword fields, flags (0 traffic)</text>
+
+            <!-- Tier-2 90d bar -->
+            <rect x="38" y="126" width="406" height="48" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.4"/>
+            <text x="241" y="146" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#1c1c1c">Tier-2 90-Day Aggregates (Days 90 to 1): *_90d, ctr, avg_position</text>
+            <text x="241" y="163" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#3a3a3a">Overlaps label period -&gt; quarantined for ablation &amp; HITL visibility rules</text>
+
+            <!-- Containment guides -->
+            <line x1="173" y1="174" x2="173" y2="196" stroke="#1f3a5f" stroke-width="1.1" stroke-dasharray="3 3"/>
+            <line x1="444" y1="174" x2="444" y2="196" stroke="#1f3a5f" stroke-width="1.1" stroke-dasharray="3 3"/>
+
+            <!-- Early 30d gap -->
+            <rect x="38" y="196" width="133" height="44" fill="#f5f6f7" stroke="#d4d4d4" stroke-width="1"/>
+            <text x="104" y="216" text-anchor="middle" font-family="Inter, sans-serif" font-size="10" fill="#595959">Days 90-61</text>
+            <text x="104" y="231" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#595959">(90d remainder)</text>
+
+            <!-- prev_30d -->
+            <rect x="173" y="196" width="134" height="44" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.4"/>
+            <text x="240" y="215" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1c1c1c">prev_30d</text>
+            <text x="240" y="231" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#3a3a3a">Days 60-31 (denom.)</text>
+
+            <!-- last_30d -->
+            <rect x="309" y="196" width="135" height="44" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.6"/>
+            <text x="376" y="215" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10.2" font-weight="700" fill="#1f3a5f">last_30d</text>
+            <text x="376" y="231" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#1f3a5f">Days 30-1 (numer.)</text>
+
+            <!-- Timeline axis -->
+            <line x1="38" y1="262" x2="444" y2="262" stroke="#1c1c1c" stroke-width="1.2" marker-end="url(#arrow-fig2)"/>
+            <line x1="38" y1="257" x2="38" y2="267" stroke="#1c1c1c" stroke-width="1.2"/>
+            <line x1="173" y1="257" x2="173" y2="267" stroke="#1c1c1c" stroke-width="1.2"/>
+            <line x1="308" y1="257" x2="308" y2="267" stroke="#1c1c1c" stroke-width="1.2"/>
+            <text x="38" y="280" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">Day 90</text>
+            <text x="173" y="280" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">Day 60</text>
+            <text x="308" y="280" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">Day 30</text>
+            <text x="438" y="280" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#3a3a3a">Day 1</text>
+
+            <!-- Panel A footer note -->
+            <rect x="38" y="294" width="406" height="44" fill="#f5f6f7" stroke="#d4d4d4" stroke-width="1"/>
+            <text x="241" y="312" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="600" fill="#1c1c1c">last_30d + prev_30d &lt;= impressions_90d (0 violations)</text>
+            <text x="241" y="328" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.0" fill="#3a3a3a">Task: current-state decline ranking (is_declining_label: trend_pct &lt; -20%)</text>
+
+            <!-- Center Panel Divider -->
+            <line x1="474" y1="18" x2="474" y2="338" stroke="#d4d4d4" stroke-width="1.2"/>
+
+            <!-- Panel B -->
+            <text x="494" y="28" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#1c1c1c">Panel B: Client-Split Integrity (32 clients)</text>
+            <text x="494" y="45" font-family="Inter, sans-serif" font-size="10.5" fill="#595959">Row-level splitting leaks client batch schedules; client grouping prevents it.</text>
+
+            <!-- B1: StratifiedKFold -->
+            <rect x="494" y="64" width="448" height="122" fill="#fdfdfd" stroke="#1c1c1c" stroke-width="1.2"/>
+            <text x="506" y="83" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1c1c1c">StratifiedKFold (diagnostic_only)</text>
+            <text x="742" y="83" font-family="Inter, sans-serif" font-size="10" fill="#595959">5 overlapping client folds</text>
+
+            <!-- Train mixed clients -->
+            <text x="506" y="102" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#3a3a3a">Train Fold (4/5)</text>
+            <rect x="506" y="108" width="44" height="24" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.2"/>
+            <text x="528" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1f3a5f">C1</text>
+            <rect x="554" y="108" width="44" height="24" fill="#f5f6f7" stroke="#1c1c1c" stroke-width="1"/>
+            <text x="576" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1c1c1c">C2</text>
+            <rect x="602" y="108" width="44" height="24" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.2"/>
+            <text x="624" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1f3a5f">C3</text>
+            <rect x="650" y="108" width="44" height="24" fill="#f5f6f7" stroke="#1c1c1c" stroke-width="1"/>
+            <text x="672" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1c1c1c">...</text>
+
+            <!-- Val mixed clients -->
+            <text x="710" y="102" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#3a3a3a">Val Fold (1/5)</text>
+            <rect x="710" y="108" width="44" height="24" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.2"/>
+            <text x="732" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1f3a5f">C1</text>
+            <rect x="758" y="108" width="44" height="24" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.2"/>
+            <text x="780" y="124" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1f3a5f">C3</text>
+
+            <!-- Overlap connector -->
+            <path d="M 528 132 L 528 144 L 732 144 L 732 132" fill="none" stroke="#1f3a5f" stroke-width="1" stroke-dasharray="3 2"/>
+            <text x="630" y="158" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#1f3a5f">Shared client_id across train/test</text>
+            <text x="506" y="176" font-family="Inter, sans-serif" font-size="9.5" fill="#595959">Models memorize client update dates &amp; scales</text>
+
+            <!-- B1 Metric Box -->
+            <rect x="816" y="96" width="116" height="76" fill="#f5f6f7" stroke="#1c1c1c" stroke-width="1.2"/>
+            <text x="874" y="114" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#3a3a3a">Tier-2 RF P@50</text>
+            <text x="874" y="138" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" fill="#1c1c1c">0.9600</text>
+            <text x="874" y="156" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#595959">inflated (+22.0 pp)</text>
+
+            <!-- B2: StratifiedGroupKFold -->
+            <rect x="494" y="202" width="448" height="136" fill="#fdfdfd" stroke="#1f3a5f" stroke-width="1.6"/>
+            <text x="506" y="222" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#1f3a5f">StratifiedGroupKFold (primary)</text>
+            <text x="742" y="222" font-family="Inter, sans-serif" font-size="10" font-weight="600" fill="#1f3a5f">0 overlapping client folds</text>
+
+            <!-- Train disjoint block -->
+            <text x="506" y="242" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#3a3a3a">Train Clients</text>
+            <rect x="506" y="248" width="174" height="28" fill="#f5f6f7" stroke="#1c1c1c" stroke-width="1.2"/>
+            <text x="593" y="266" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#1c1c1c">Clients C1 .. C26</text>
+
+            <!-- Disjoint barrier -->
+            <line x1="691" y1="242" x2="691" y2="286" stroke="#1f3a5f" stroke-width="2"/>
+
+            <!-- Val disjoint block -->
+            <text x="702" y="242" font-family="Inter, sans-serif" font-size="9.5" font-weight="600" fill="#1f3a5f">Held-out Clients</text>
+            <rect x="702" y="248" width="102" height="28" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.5"/>
+            <text x="753" y="266" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="#1f3a5f">C27 .. C32</text>
+
+            <text x="506" y="302" font-family="Inter, sans-serif" font-size="9.8" fill="#1c1c1c">Disjoint client blocks force cross-client generalization.</text>
+            <text x="506" y="320" font-family="JetBrains Mono, monospace" font-size="9.2" fill="#595959">Tier-1 LR P@50 = 0.6600 | Tier-1 RF: 0.8600 -&gt; 0.5600</text>
+
+            <!-- B2 Metric Box -->
+            <rect x="816" y="236" width="116" height="84" fill="#f2f4f7" stroke="#1f3a5f" stroke-width="1.5"/>
+            <text x="874" y="255" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" fill="#1f3a5f">Tier-2 RF P@50</text>
+            <text x="874" y="279" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="15" font-weight="700" fill="#1f3a5f">0.7400</text>
+            <text x="874" y="297" text-anchor="middle" font-family="Inter, sans-serif" font-size="9.5" font-weight="700" fill="#1f3a5f">honest grouped</text>
+            <text x="874" y="311" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.8" fill="#3a3a3a">(Tier-1 LR: 0.6600)</text>
+          </svg>
+          <figcaption>
+            <strong>Figure 2. Temporal Window Overlap &amp; Client-Split Integrity.</strong>
+            <strong>Panel A:</strong> Across all <code>30,000</code> rows, <code>last_30d + prev_30d &lt;= impressions_90d</code> (<code>0</code> violations), proving 90-day aggregates overlap the label window and motivating strict quarantine of <code>21</code> pre-outcome Tier-1 features.
+            <strong>Panel B:</strong> Allowing shared <code>client_id</code> rows across train and validation in <code>StratifiedKFold</code> inflates Tier-2 RF <code>P@50</code> from <code>0.7400</code> to <code>0.9600</code> (<code>+22.0 pp</code>) and Tier-1 RF from <code>0.5600</code> to <code>0.8600</code> (<code>+30.0 pp</code>); disjoint client blocks in <code>StratifiedGroupKFold</code> prevent client-cohort memorization.
+          </figcaption>
+        </figure>
+      </section>
+
+      <!-- SECTION 5: EXPERIMENTAL RESULTS & CONTROLLED ABLATION -->
+      <section id="results" aria-labelledby="results-heading">
+        <h2 id="results-heading"><span class="sec-num">5</span>Experimental Results &amp; Controlled Ablation</h2>
+        <p>
+          All scoring methods are evaluated on identical out-of-fold (OOF) predictions across all <code>30,000</code> rows (positive base rate <code>0.5421</code>). Primary selection within <code>tier1_leak_free</code> ranks candidates by <code>Precision@50</code> (tie-broken by <code>Average Precision</code> and <code>ROC-AUC</code>) to match fixed editorial review budgets.
+        </p>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 2.</strong> Identical-OOF controlled ablation across ML-07 baseline, Tier-1 leak-free models, and Tier-2 diagnostic upper bounds (<code>base_rate = 0.5421</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Split (Role)</th>
+                <th scope="col">Regime</th>
+                <th scope="col">Model</th>
+                <th scope="col" class="num">P@20</th>
+                <th scope="col" class="num">P@50</th>
+                <th scope="col" class="num">P@100</th>
+                <th scope="col" class="num">ROC-AUC</th>
+                <th scope="col" class="num">Avg Prec</th>
+                <th scope="col" class="num">Brier</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>StratifiedGroupKFold</code> (primary)</td>
+                <td><code>baseline</code></td>
+                <td><code>baseline_rules</code></td>
+                <td class="num">0.5500</td>
+                <td class="num">0.4600</td>
+                <td class="num">0.4400</td>
+                <td class="num">0.5527</td>
+                <td class="num">0.5529</td>
+                <td class="num">0.4350</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><code>StratifiedGroupKFold</code> (primary)</td>
+                <td><code>tier1_leak_free</code></td>
+                <td><code>logistic_regression</code>*</td>
+                <td class="num">0.5500</td>
+                <td class="num">0.6600</td>
+                <td class="num">0.6400</td>
+                <td class="num">0.5648</td>
+                <td class="num">0.5909</td>
+                <td class="num">0.2507</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedGroupKFold</code> (primary)</td>
+                <td><code>tier1_leak_free</code></td>
+                <td><code>random_forest</code></td>
+                <td class="num">0.5000</td>
+                <td class="num">0.5600</td>
+                <td class="num">0.5700</td>
+                <td class="num">0.5795</td>
+                <td class="num">0.6027</td>
+                <td class="num">0.2495</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedGroupKFold</code> (primary)</td>
+                <td><code>tier2_diagnostic</code></td>
+                <td><code>logistic_regression</code></td>
+                <td class="num">0.3500</td>
+                <td class="num">0.6200</td>
+                <td class="num">0.6500</td>
+                <td class="num">0.6686</td>
+                <td class="num">0.6679</td>
+                <td class="num">0.2253</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedGroupKFold</code> (primary)</td>
+                <td><code>tier2_diagnostic</code></td>
+                <td><code>random_forest</code></td>
+                <td class="num">0.8000</td>
+                <td class="num">0.7400</td>
+                <td class="num">0.7700</td>
+                <td class="num">0.6894</td>
+                <td class="num">0.6825</td>
+                <td class="num">0.2188</td>
+              </tr>
+              <tr class="row-section-divider">
+                <td><code>StratifiedKFold</code> (diagnostic_only)</td>
+                <td><code>baseline</code></td>
+                <td><code>baseline_rules</code></td>
+                <td class="num">0.5500</td>
+                <td class="num">0.4600</td>
+                <td class="num">0.4400</td>
+                <td class="num">0.5527</td>
+                <td class="num">0.5529</td>
+                <td class="num">0.4350</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedKFold</code> (diagnostic_only)</td>
+                <td><code>tier1_leak_free</code></td>
+                <td><code>logistic_regression</code></td>
+                <td class="num">0.5000</td>
+                <td class="num">0.6800</td>
+                <td class="num">0.7400</td>
+                <td class="num">0.6403</td>
+                <td class="num">0.6530</td>
+                <td class="num">0.2344</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedKFold</code> (diagnostic_only)</td>
+                <td><code>tier1_leak_free</code></td>
+                <td><code>random_forest</code></td>
+                <td class="num">0.8500</td>
+                <td class="num">0.8600</td>
+                <td class="num">0.8600</td>
+                <td class="num">0.7086</td>
+                <td class="num">0.7293</td>
+                <td class="num">0.2166</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedKFold</code> (diagnostic_only)</td>
+                <td><code>tier2_diagnostic</code></td>
+                <td><code>logistic_regression</code></td>
+                <td class="num">0.7500</td>
+                <td class="num">0.8800</td>
+                <td class="num">0.8800</td>
+                <td class="num">0.7281</td>
+                <td class="num">0.7421</td>
+                <td class="num">0.2093</td>
+              </tr>
+              <tr>
+                <td><code>StratifiedKFold</code> (diagnostic_only)</td>
+                <td><code>tier2_diagnostic</code></td>
+                <td><code>random_forest</code></td>
+                <td class="num">1.0000</td>
+                <td class="num">0.9600</td>
+                <td class="num">0.9500</td>
+                <td class="num">0.7640</td>
+                <td class="num">0.7799</td>
+                <td class="num">0.1980</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">* Selected primary Tier-1 model based on StratifiedGroupKFold P@50 (tie-broken by Average Precision and ROC-AUC).</p>
+        </div>
+
+        <h3>Client-Memorization Inflation &amp; Tier-2 Overlap</h3>
+        <p>
+          Row-level random splitting dramatically overstates model skill. Under un-grouped <code>StratifiedKFold</code>, <code>tier2_diagnostic / random_forest</code> jumps from grouped <code>P@50 = 0.7400</code> to <code>0.9600</code> (<code>+22.0 pp</code>; <code>P@20 = 1.0000</code>; <code>ROC-AUC = 0.6894 &rarr; 0.7640</code>), and <code>tier1_leak_free / random_forest</code> inflates from <code>P@50 = 0.5600</code> to <code>0.8600</code> (<code>+30.0 pp</code>; <code>ROC-AUC = 0.5795 &rarr; 0.7086</code>). Tree splits memorize client-level update timestamps and traffic scales when pages from the same client straddle train and validation folds. Grouping by <code>client_id</code> strips away that artifact. Similarly, adding 90-day Tier-2 columns lifts grouped RF <code>ROC-AUC</code> by <code>+0.1099</code> (<code>0.5795 &rarr; 0.6894</code>), confirming why Tier-2 stays out of the primary classifier.
+        </p>
+        <p>
+          Within strictly leak-free Tier-1 models on <code>StratifiedGroupKFold</code>, standardized <code>LogisticRegression</code> leads at editorial cutoffs (<code>P@50 = 0.6600</code> vs. <code>0.5600</code> for RF; <code>P@100 = 0.6400</code> vs. <code>0.5700</code>). Its largest standardized weights load on keyword coverage and lifecycle structure: <code>has_keyword_data</code> (<code>+0.9903</code>), <code>main_intent_navigational</code> (<code>-0.6741</code>), <code>has_competition_level</code> (<code>-0.4725</code>), <code>freshness_tier_181+</code> (<code>-0.4257</code>), and <code>word_count_tier_&lt;1000</code> (<code>-0.3967</code>).
+        </p>
+
+        <h3>Candidate Scoring Modes &amp; The Hybrid (70/30) Trade-off</h3>
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 3.</strong> Comparison of candidate production scoring modes on identical <code>StratifiedGroupKFold</code> OOF rows (<code>n = 30,000</code>, <code>base_rate = 0.5421</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Scoring Mode</th>
+                <th scope="col">Definition</th>
+                <th scope="col" class="num">P@20</th>
+                <th scope="col" class="num">P@50</th>
+                <th scope="col" class="num">P@100</th>
+                <th scope="col" class="num">ROC-AUC</th>
+                <th scope="col" class="num">Avg Prec</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Baseline (ML-07)</td>
+                <td><code>hitl_engine.score_baseline(df)</code></td>
+                <td class="num">0.5500</td>
+                <td class="num">0.4600</td>
+                <td class="num">0.4400</td>
+                <td class="num">0.5527</td>
+                <td class="num">0.5529</td>
+              </tr>
+              <tr>
+                <td>Tier-1 ML (<code>logistic_regression</code>)</td>
+                <td>Primary OOF <code>tier1_leak_free / logistic_regression</code></td>
+                <td class="num">0.5500</td>
+                <td class="num">0.6600</td>
+                <td class="num">0.6400</td>
+                <td class="num">0.5648</td>
+                <td class="num">0.5909</td>
+              </tr>
+              <tr class="row-highlight">
+                <td>Hybrid (70/30) (locked in)</td>
+                <td><code>0.70 * Tier-1 LR + 0.30 * Normalized ML-07 Baseline</code></td>
+                <td class="num">0.6000</td>
+                <td class="num">0.4000</td>
+                <td class="num">0.4900</td>
+                <td class="num">0.5784</td>
+                <td class="num">0.5903</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <figure class="figure-card">
+          <img src="img/scoring_mode_comparison.png" alt="Grouped bar chart comparing P@20, P@50, P@100, and ROC-AUC across Baseline (ML-07), Tier-1 ML (LogReg), and Hybrid (70/30) on primary StratifiedGroupKFold OOF evaluation.">
+          <figcaption>
+            <strong>Figure 3. Primary <code>StratifiedGroupKFold</code> OOF comparison across candidate scoring modes.</strong>
+            Tier-1 <code>LogisticRegression</code> leads strictly leak-free precision at <code>P@50 = 0.6600</code> and <code>P@100 = 0.6400</code> (vs. <code>0.4600</code> / <code>0.4400</code> for ML-07 and <code>0.5421</code> base rate). The locked-in <strong>Hybrid (70/30)</strong> blend achieves the highest <code>P@20 = 0.6000</code> among candidate scoring modes and raises <code>ROC-AUC</code> over Tier-1 LR (<code>0.5648 &rarr; 0.5784</code>, near Tier-1 RF&rsquo;s <code>0.5795</code>) by incorporating a 30% visibility-weighted rule term that shifts Top-20 traffic from median <code>3,078</code> to <code>20,569</code> impressions.
+          </figcaption>
+        </figure>
+
+        <p>
+          <strong>Why Hybrid (70/30) was locked in, and what it gives up:</strong> Pure Tier-1 <code>LogisticRegression</code> has no traffic scale awareness. Its Top-20 picks span <code>476&ndash;79,145</code> 90-day impressions (median <code>3,078</code>), placing low-exposure pages like <code>content_50531dcfdbe5</code> (<code>798</code> impressions, position <code>30.8</code>) at rank 4. Adding <code>30%</code> normalized ML-07 baseline shifts Top-20 visibility to <code>10,039&ndash;309,910</code> impressions (median <code>20,569</code>, positions <code>4.8&ndash;20.0</code>, <code>&lt;1%</code> CTR), achieves the highest <code>P@20</code> (<code>0.6000</code>), and lifts <code>ROC-AUC</code> over Tier-1 LR (<code>0.5648 &rarr; 0.5784</code>; Figure 3). That gain comes with two explicit costs. First, the 30% baseline component touches Tier-2 90-day visibility columns, so Hybrid is not strictly Tier-1 pure. Second, high-impression non-declining pages pull down raw decline precision in ranks 21&ndash;100 (<code>P@50 = 0.4000</code>, <code>P@100 = 0.4900</code>), which is why <code>hitl_engine.build_hitl_queue()</code> isolates model-baseline disagreements above <code>0.40</code> into <code>Low</code> confidence.
+        </p>
+      </section>
+
+      <!-- SECTION 6: ERROR ANALYSIS, NEGATIVE FINDINGS & LIMITATIONS -->
+      <section id="error-analysis" aria-labelledby="errors-heading">
+        <h2 id="errors-heading"><span class="sec-num">6</span>Error Analysis, Negative Findings &amp; Limitations</h2>
+        <p>
+          Most standard SEO heuristics fail empirical inspection on this dataset. Because traffic variables are heavily skewed, the ML-06 signal audit evaluates every signal with Spearman rank correlation, two-sided Mann-Whitney U tests, and an explicit <code>n &gt;= 50</code> bucket floor.
+        </p>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 4.</strong> ML-06 structured signal audit across all six core variables and flag-linked rules (<code>base_rate = 0.5421</code> on <code>n = 30,000</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Signal / Rule</th>
+                <th scope="col" class="num">Valid <code>n</code></th>
+                <th scope="col" class="num">Spearman <code>r</code></th>
+                <th scope="col">Key Tier Breakdown &amp; Empirical Observation</th>
+                <th scope="col">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>content_age_days</code></td>
+                <td class="num">30,000</td>
+                <td class="num">-0.1579</td>
+                <td><code>p = 1.25e-166</code>. Monotonic drop: <code>31&ndash;90d</code> (<code>66.9%</code>, <code>n=492</code>, all at <code>90d</code>), <code>91&ndash;180d</code> (<code>62.6%</code>, <code>n=11,780</code>), <code>181&ndash;365d</code> (<code>51.5%</code>, <code>n=11,368</code>), <code>365+d</code> (<code>42.6%</code>, <code>n=6,360</code>). Older surviving pages declined less (reverses to <code>+0.1778</code> inside <code>feedly article</code>).</td>
+                <td><span class="verdict verdict-accent">OPPOSITE</span></td>
+              </tr>
+              <tr>
+                <td><code>word_count</code></td>
+                <td class="num">22,301</td>
+                <td class="num">+0.0794</td>
+                <td><code>p = 1.49e-32</code> (<code>7,699</code> missing decline at <code>46.5%</code>). <code>&lt;1000</code> words declines at <code>20.7%</code> (<code>n=973</code>) vs. <code>55.6%</code> (<code>1000&ndash;2000</code>, <code>n=3,780</code>), <code>58.8%</code> (<code>2000&ndash;3500</code>, <code>n=11,263</code>), and <code>59.7%</code> (<code>3500+</code>, <code>n=6,285</code>).</td>
+                <td><span class="verdict verdict-accent">OPPOSITE</span></td>
+              </tr>
+              <tr>
+                <td><code>impressions_90d</code></td>
+                <td class="num">30,000</td>
+                <td class="num">+0.1458</td>
+                <td><code>p = 4.04e-142</code>. Inverted-U across tiers: <code>low</code> (<code>45.4%</code>, <code>n=11,248</code>) and <code>excellent &gt;=30k</code> (<code>46.2%</code>, <code>n=1,078</code>) decline less than <code>moderate</code> (<code>61.5%</code>, <code>n=10,469</code>) and <code>good</code> (<code>58.6%</code>, <code>n=7,205</code>).</td>
+                <td><span class="verdict">MIXED</span></td>
+              </tr>
+              <tr>
+                <td><code>ctr</code> (all rows &rarr; visible <code>&gt;=500</code>)</td>
+                <td class="num">16,726</td>
+                <td class="num">-0.1158</td>
+                <td>Unconditioned <code>r = +0.0272</code> (<code>80.4%</code> of <code>&lt;500</code> imp have <code>ctr=0</code>). On visible <code>&gt;=500</code> imp (base rate <code>0.5955</code>): <code>&lt;0.5%</code> declines at <code>61.5%</code> (<code>n=14,322</code>) vs. <code>48.7%</code> (<code>0.5&ndash;1.0%</code>, <code>n=1,861</code>) and <code>45.5%</code> (<code>1.0&ndash;2.5%</code>, <code>n=527</code>). Rule <code>signal_low_ctr</code> gives <code>+14.23 pp</code> lift.</td>
+                <td><span class="verdict verdict-accent">CONFIRMED*</span></td>
+              </tr>
+              <tr>
+                <td><code>avg_position</code> (ranked <code>&gt; 0</code>)</td>
+                <td class="num">28,795</td>
+                <td class="num">-0.0260</td>
+                <td>Non-monotonic profile: <code>top_3</code> (<code>49.4%</code>, <code>n=1,116</code>), <code>page_1</code> (<code>57.0%</code>, <code>n=11,814</code>), <code>striking</code> (<code>61.0%</code>, <code>n=7,304</code>), <code>page_3_5</code> (<code>56.2%</code>, <code>n=7,242</code>), <code>deep</code> (<code>34.4%</code>, <code>n=1,319</code>). Rule <code>4&ndash;20</code> on visible gives <code>-1.28 pp</code> (<code>FALSE</code>).</td>
+                <td><span class="verdict">MIXED</span></td>
+              </tr>
+              <tr>
+                <td><code>days_since_last_update</code></td>
+                <td class="num">30,000</td>
+                <td class="num">+0.0495</td>
+                <td><code>0&ndash;30d</code> (<code>51.1%</code>, <code>n=20,480</code>), <code>31&ndash;90d</code> (<code>58.9%</code>, <code>n=175</code>), <code>91&ndash;180d</code> (<code>61.1%</code>, <code>n=9,171</code>), dropping to <code>47.1%</code> at <code>181+d</code> (<code>n=174</code>). Rule <code>signal_stale</code> (<code>&gt;=180d</code> &amp; visible) hits only <code>n=17</code> (&lt;50 floor).</td>
+                <td><span class="verdict">MIXED</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="table-note">* Confirmed on visible inventory (impressions_90d &gt;= 500, n = 16,726); unconditioned CTR across all rows is confounded by 80.4% zero-CTR pages below 500 impressions.</p>
+        </div>
+
+        <h3>Forensic Error Analysis: 87.8% CMS Bulk-Update Batch Clustering</h3>
+        <p>
+          Examining the top out-of-fold false positives on primary <code>StratifiedGroupKFold</code> uncovered a severe data-generation artifact: <strong><code>87.8%</code> (<code>26,354 / 30,000</code>) of all rows fall on just five <code>days_since_last_update</code> values</strong>. Specifically, <code>20d</code> accounts for <code>11,573</code> rows (<code>38.58%</code>), <code>104d</code> for <code>8,773</code> (<code>29.24%</code>), <code>22d</code> for <code>3,564</code> (<code>11.88%</code>), <code>8d</code> for <code>1,929</code> (<code>6.43%</code>), and <code>13d</code> for <code>515</code> (<code>1.72%</code>). None of the top false positives reflect organic article refreshes; those timestamps likely track client-wide CMS template or metadata deployments.
+        </p>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 5.</strong> Three concrete OOF false positives for primary Tier-1 LR (all sharing <code>days_since_last_update = 104d</code>) and Tier-2 RF (all sharing <code>20d</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Model (Regime)</th>
+                <th scope="col"><code>content_id</code></th>
+                <th scope="col" class="num">Rank</th>
+                <th scope="col" class="num">Prob</th>
+                <th scope="col">Observed Trend</th>
+                <th scope="col" class="num">Imp 90d</th>
+                <th scope="col" class="num">Pos</th>
+                <th scope="col" class="num">Age / Upd</th>
+                <th scope="col">Diagnosis</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Tier-1 LR</td>
+                <td><code>content_ef99c4abd9ab</code></td>
+                <td class="num">1</td>
+                <td class="num">0.8520</td>
+                <td><code>stable</code> (+3.6%)</td>
+                <td class="num">3,016</td>
+                <td class="num">38.5</td>
+                <td class="num">463d / 104d</td>
+                <td>Old content + missing <code>word_count</code> in <code>keyword article</code>; batch-update cohort <code>104d</code>.</td>
+              </tr>
+              <tr>
+                <td>Tier-1 LR</td>
+                <td><code>content_a1e9095da416</code></td>
+                <td class="num">3</td>
+                <td class="num">0.8163</td>
+                <td><code>up</code> (+104.4%)</td>
+                <td class="num">79,145</td>
+                <td class="num">21.9</td>
+                <td class="num">229d / 104d</td>
+                <td><code>word_count=4,492</code> <code>keyword article</code> sharing <code>104d</code> update age despite doubling traffic.</td>
+              </tr>
+              <tr>
+                <td>Tier-1 LR</td>
+                <td><code>content_50531dcfdbe5</code></td>
+                <td class="num">4</td>
+                <td class="num">0.8105</td>
+                <td><code>up</code> (+55.6%)</td>
+                <td class="num">798</td>
+                <td class="num">30.8</td>
+                <td class="num">229d / 104d</td>
+                <td><code>word_count=4,772</code>, <code>0.00%</code> CTR; identical <code>229d/104d</code> signature, low visibility.</td>
+              </tr>
+              <tr class="row-section-divider">
+                <td>Tier-2 RF</td>
+                <td><code>content_2dbab51b83c9</code></td>
+                <td class="num">1</td>
+                <td class="num">0.8523</td>
+                <td><code>up</code> (+24.0%)</td>
+                <td class="num">781</td>
+                <td class="num">9.1</td>
+                <td class="num">172d / 20d</td>
+                <td><code>comparison article</code> (<code>3,957</code> words, <code>0.00%</code> CTR) inside <code>20d</code> bulk-update cohort.</td>
+              </tr>
+              <tr>
+                <td>Tier-2 RF</td>
+                <td><code>content_d015eb800625</code></td>
+                <td class="num">2</td>
+                <td class="num">0.8500</td>
+                <td><code>stable</code> (-0.4%)</td>
+                <td class="num">1,064</td>
+                <td class="num">8.5</td>
+                <td class="num">172d / 20d</td>
+                <td><code>comparison article</code> (<code>4,187</code> words, <code>0.00%</code> CTR) with stable traffic; <code>20d</code> cohort.</td>
+              </tr>
+              <tr>
+                <td>Tier-2 RF</td>
+                <td><code>content_a53d1c4231b3</code></td>
+                <td class="num">3</td>
+                <td class="num">0.8392</td>
+                <td><code>stable</code> (-10.2%)</td>
+                <td class="num">740</td>
+                <td class="num">12.4</td>
+                <td class="num">141d / 20d</td>
+                <td><code>comparison article</code> (<code>3,998</code> words, <code>0.00%</code> CTR) off page 1; <code>20d</code> cohort.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          All three Tier-1 false positives share <code>days_since_last_update = 104d</code>; all three Tier-2 false positives share <code>20d</code> and belong to <code>comparison article</code> with <code>0.00%</code> CTR. When bulk deploys overwrite timestamps across entire sites, static freshness features (<code>days_since_last_update</code> and <code>update_lag_ratio</code>) cannot separate genuinely decaying articles from healthy neighbors in the same batch.
+        </p>
+
+        <h3>Snapshot Limitations</h3>
+        <p>
+          Four structural limits constrain how far these results travel. First, the starter CSV captures a single 90-day cross-section with no forward 30-day holdout window, so current-state precision says nothing about future decay or recovery. Second, exogenous search shifts (competitor launches, core algorithm updates, AI Overviews, and sibling-URL cannibalization) are unobserved. Third, the eligibility floor (<code>content_age_days &gt;= 90</code> and <code>impressions_90d &gt;= 1</code>) introduces survivorship selection by excluding freshly published or de-indexed pages, which likely contributes to higher decline rates at the <code>90d</code> boundary than among older survivors. Fourth, deploying forward-looking risk alerts without 90d/30d window overlap requires retraining on longitudinal <code>prior 90d &rarr; next 30d</code> trajectories from <code>fact_content_daily_performance</code>.
+        </p>
+      </section>
+
+      <!-- SECTION 7: RANKED RECOMMENDATIONS & HITL PLAYBOOK -->
+      <section id="recommendations" aria-labelledby="playbook-heading">
+        <h2 id="playbook-heading"><span class="sec-num">7</span>Ranked Recommendations &amp; Human-in-the-Loop Action Playbook</h2>
+        <p>
+          Running <code>hitl_engine.build_hitl_queue()</code> across all <code>30,000</code> pages pairs the Hybrid (<code>70/30</code>) <code>opportunity_score</code> with Tier-2 diagnostic reason codes, confidence tiers (<code>High = 7,067</code> / <code>23.6%</code>, <code>Medium = 8,809</code> / <code>29.4%</code>, <code>Low = 14,124</code> / <code>47.1%</code>), and five editorial actions (Figure 4), recorded in <code>work/outputs/playbook_metrics.json</code>.
+        </p>
+
+        <figure class="figure-card">
+          <img src="img/hitl_queue_mix.png" alt="Two-panel chart showing Confidence Tier distribution (High 7,067 / 23.6%, Medium 8,809 / 29.4%, Low 14,124 / 47.1%) and Suggested Action distribution (Monitor 13,298 / 44.3%, Refresh 8,547 / 28.5%, Refresh and Review CTR 5,775 / 19.2%, Refresh and Review Engagement 2,333 / 7.8%, Expand and Refresh 47 / 0.2%).">
+          <figcaption>
+            <strong>Figure 4. HITL queue triage distribution across <code>30,000</code> prioritized pages (verified in <code>playbook_metrics.json</code>).</strong>
+            Confidence gating isolates <code>7,067</code> (<code>23.6%</code>) <code>High</code>-confidence candidates where Tier-1 model and baseline agree (<code>|p - b| &lt;= 0.25</code>, completeness <code>&gt;= 0.80</code>), while action routing deflects <code>13,298</code> (<code>44.3%</code>) low-visibility or healthy items to zero-spend <code>monitor</code> and restricts <code>expand_and_refresh</code> to <code>47</code> (<code>0.2%</code>) pages.
+          </figcaption>
+        </figure>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 6.</strong> Archetype &rarr; Action Mapping &amp; Cost/Value Economics across all five <code>suggested_action</code> categories (<code>n = 30,000</code>).</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col"><code>suggested_action</code></th>
+                <th scope="col" class="num">Count (%)</th>
+                <th scope="col" class="num">High / Med / Low</th>
+                <th scope="col">Observed Page Archetype</th>
+                <th scope="col">Estimated Effort</th>
+                <th scope="col">Expected Decision Value &amp; Budget Rationale</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>refresh_and_review_ctr</code></td>
+                <td class="num">5,775 (19.2%)</td>
+                <td class="num">5,040 / 661 / 74</td>
+                <td>Visible pages (<code>&gt;=500</code> imp, median <code>3,264</code>) at pos <code>&lt;=20</code> (median <code>8.0</code>) with depressed CTR (<code>&lt;0.5%</code>, median <code>0.18%</code>) and decline/opportunity risk.</td>
+                <td>~15&ndash;25 min snippet, title/meta, &amp; SERP-feature check</td>
+                <td>Highest quick-win ROI per editorial minute; grounded in ML-06 <code>CONFIRMED</code> visible low-CTR signal (<code>r = -0.1158</code>, <code>61.5%</code> decline when <code>ctr &lt; 0.5%</code>).</td>
+              </tr>
+              <tr>
+                <td><code>refresh_and_review_engagement</code></td>
+                <td class="num">2,333 (7.8%)</td>
+                <td class="num">620 / 1,342 / 371</td>
+                <td>High-demand, often long-form pages (median <code>8,233</code> imp, <code>107</code> sessions, <code>4,694</code> words) with <code>sessions &gt;= 30</code> and <code>engagement</code> or <code>scroll_rate &lt; 30%</code>.</td>
+                <td>~1.5&ndash;3 hrs UX/intent audit &amp; section refresh</td>
+                <td>Targets post-click friction on high-traffic pages (14 of the Top-20 queue items, <code>10k&ndash;114k</code> impressions) where traffic already arrives from search.</td>
+              </tr>
+              <tr>
+                <td><code>refresh</code></td>
+                <td class="num">8,547 (28.5%)</td>
+                <td class="num">1,390 / 6,766 / 391</td>
+                <td>Visible pages (<code>&gt;=500</code> imp, median <code>2,113</code>) with model decline risk (<code>&gt;=0.65</code>), visible opportunity, moderate CTR (<code>0.5&ndash;1.0%</code>), or pos <code>4&ndash;20</code>.</td>
+                <td>~1&ndash;2 hrs factual freshness &amp; competitor gap check</td>
+                <td>Core maintenance pool; editors triage the <code>1,390</code> <code>High</code>-confidence slice first while verifying CMS batch-update ages (<code>104d</code>/<code>20d</code>).</td>
+              </tr>
+              <tr>
+                <td><code>expand_and_refresh</code></td>
+                <td class="num">47 (0.2%)</td>
+                <td class="num">16 / 28 / 3</td>
+                <td>Thin visible pages (<code>word_count &lt; 1,200</code>, median <code>1,138</code>; <code>&gt;=500</code> imp, median <code>1,884</code>) paired with an active decline, CTR, position, or stale driver.</td>
+                <td>~3&ndash;5 hrs deep expansion &amp; full rewrite</td>
+                <td>Intentionally capped at <code>0.2%</code> rather than blanket-expanding short posts, reflecting ML-06 <code>OPPOSITE</code> word-count evidence (<code>r = +0.0794</code>; thin content is <em>not</em> the primary decline driver).</td>
+              </tr>
+              <tr class="row-highlight">
+                <td><code>monitor</code></td>
+                <td class="num">13,298 (44.3%)</td>
+                <td class="num">1 / 12 / 13,285</td>
+                <td>Low-visibility pages (<code>&lt;500</code> imp, <code>13,274</code> rows, median <code>54</code> imp) plus <code>24</code> visible pages with <code>visible_no_clear_issue</code>.</td>
+                <td>Zero spend (~0 min passive tracking)</td>
+                <td>Primary <strong>editorial-budget protection</strong> lever: shields <code>44.3%</code> of inventory from premature edits so human capacity concentrates on high-impact pages.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Top-Ranked Hybrid Queue Inspection &amp; Disagreement Guardrail</h3>
+        <p>
+          The top five queue items in <code>work/outputs/prototype_report.md</code> sit squarely in visible, under-monetized demand: rank #1 <code>content_50426bec207f</code> (score <code>75.35</code>, <code>High</code>, <code>refresh_and_review_engagement</code>, <code>114,048</code> imp, <code>1,172</code> sess, <code>0.71%</code> CTR, pos <code>11.5</code>), rank #2 <code>content_c3412fa627ee</code> (<code>72.79</code>, <code>High</code>, <code>refresh_and_review_ctr</code>, <code>48,745</code> imp, <code>0.17%</code> CTR, pos <code>13.3</code>), rank #3 <code>content_befb04655cb5</code> (<code>72.49</code>, <code>High</code>, <code>18,439</code> imp), rank #4 <code>content_7ff243a69a4b</code> (<code>72.43</code>, <code>High</code>, <code>23,163</code> imp), and rank #5 <code>content_1b0335c808b0</code> (<code>72.24</code>, <code>High</code>, <code>26,710</code> imp). Rank #12 <code>content_cb112fce36be</code> reaches <code>309,910</code> impressions at pos <code>5.6</code> with <code>0.16%</code> CTR. Meanwhile, rank #20 <code>content_cf56e2e2e282</code> (score <code>70.33</code>, <code>61,678</code> imp) pairs moderate model risk (<code>0.5761</code>) with a maxed-out baseline score (<code>1.0000</code>, gap <code>0.4239 &gt; 0.40</code>), firing <code>model_baseline_disagreement</code> and downgrading the item to <code>Low</code> confidence as the sole disagreement inside the Top-50.
+        </p>
+
+        <h3>Mandatory Human Checks, No-Go Rules &amp; Retrain Triggers</h3>
+        <p>
+          Before editing any surfaced URL, reviewers run three verification checks: inspect the live SERP for positions <code>4.8&ndash;13.3</code> to verify whether low CTR stems from AI Overviews or snippet structure rather than title copy; confirm technical crawl/indexing status and check sibling URLs on the client domain for traffic consolidation; and verify whether <code>days_since_last_update</code> (especially <code>20d</code> and <code>104d</code>) marks a global CMS deployment rather than real content decay.
+        </p>
+
+        <div class="callout callout-strict">
+          <div class="callout-title">No-Go Automation List</div>
+          <p>
+            Never auto-rewrite, auto-expand, or auto-publish articles directly from <code>opportunity_score</code> without an explicit human disposition (<code>APPROVE</code> / <code>REJECT</code> / <code>DEFER</code>). Never trigger refreshes from unconditioned CTR (<code>&lt;500</code> impressions) or blind age and word-count cutoffs that contradict the ML-06 audit. Never state that an edit caused traffic recovery without a controlled test or before/after time-series design.
+          </p>
+        </div>
+
+        <p>
+          To detect drift across future runs, <code>work/outputs/playbook_metrics.json</code> records a baseline <code>monitor_snapshot</code>: <code>queue_rows = 30,000</code>, <code>high_confidence_share = 0.2356</code>, <code>low_confidence_share = 0.4708</code>, <code>disagreement_rate = 0.3402</code>, <code>median_top50_impressions = 14,224.5</code>, and <code>median_top50_completeness = 1.0</code>. Recalibration or retraining is required whenever reviewer <code>REJECT</code> rates exceed <code>35%</code> on <code>High</code>-confidence Top-50 picks across two consecutive cycles, CMS batch-update distributions or <code>has_word_count</code> / <code>has_keyword_data</code> missingness shift by more than <code>10 percentage points</code>, new clients diverge from the <code>32</code>-client training mix (requiring fresh <code>StratifiedGroupKFold</code> validation), or longitudinal <code>fact_content_daily_performance</code> rows become available to replace the snapshot label with <code>prior 90d &rarr; next 30d</code> targets.
+        </p>
+      </section>
+
+      <!-- SECTION 8: REPRODUCIBILITY & OPEN ARTIFACTS -->
+      <section id="reproducibility" aria-labelledby="repro-heading">
+        <h2 id="repro-heading"><span class="sec-num">8</span>Reproducibility &amp; Open Artifacts</h2>
+        <p>
+          All experiments execute deterministically with <code>random_state = 42</code> on the bundled starter CSV without external API keys. Heavy CSV outputs under <code>work/outputs/</code> stay gitignored to preserve repository safety; running the prototype runner regenerates them locally.
+        </p>
+
+        <div class="code-block">
+          <div class="code-header">
+            <span>bash (fresh-clone reproduction and unit tests)</span>
+            <button type="button" class="copy-btn" onclick="copyReproCommand(this)">Copy commands</button>
+          </div>
+          <pre id="repro-commands">git clone https://github.com/CloversXisel/Flyrank-Internship2026.git
+cd Flyrank-Internship2026
+pip install -r requirements.txt
+python work/scripts/prototype/run_prototype.py
+pytest work/tests/test_prototype.py -v</pre>
+        </div>
+
+        <div class="table-wrap">
+          <div class="table-caption"><strong>Table 7.</strong> Direct artifact index linking the repository, capstone synthesis, weekly assignment notebooks (<code>ML-02&ndash;ML-10</code>), and machine-readable outputs.</div>
+          <table class="booktabs">
+            <thead>
+              <tr>
+                <th scope="col">Artifact / Milestone</th>
+                <th scope="col">Repository Path &amp; Link</th>
+                <th scope="col">Primary Role</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Repository Root</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026" target="_blank" rel="noopener noreferrer"><code>CloversXisel/Flyrank-Internship2026</code></a></td>
+                <td>Source code, starter slice, prototype modules, CI leak-guard, and paper</td>
+              </tr>
+              <tr>
+                <td>ML-11 Capstone Synthesis</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/capstone.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/capstone.ipynb</code></a></td>
+                <td>End-to-end synthesis of ML-02 through ML-10 matching <code>prototype_report.md</code></td>
+              </tr>
+              <tr>
+                <td>Evaluation Report</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/outputs/prototype_report.md" target="_blank" rel="noopener noreferrer"><code>work/outputs/prototype_report.md</code></a></td>
+                <td>Verbatim OOF ablation table, Top-20 inspection, and FP error cases</td>
+              </tr>
+              <tr>
+                <td>Playbook JSON Receipt</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/outputs/playbook_metrics.json" target="_blank" rel="noopener noreferrer"><code>work/outputs/playbook_metrics.json</code></a></td>
+                <td>Verified confidence-tier counts, action counts, and <code>monitor_snapshot</code></td>
+              </tr>
+              <tr>
+                <td>Data &amp; Module Contract</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/outputs/contract.md" target="_blank" rel="noopener noreferrer"><code>work/outputs/contract.md</code></a></td>
+                <td>Exact 44-column contract groups and prototype API signatures</td>
+              </tr>
+              <tr>
+                <td>ML-02 Research Question</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w01_research_question.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w01_research_question.ipynb</code></a></td>
+                <td>Operational decision, asymmetric cost, and safe claim boundaries</td>
+              </tr>
+              <tr>
+                <td>ML-03 Task Framing</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w02_ml_task_framing.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w02_ml_task_framing.ipynb</code></a></td>
+                <td>Current-state ranking framing and 30d/90d window verification</td>
+              </tr>
+              <tr>
+                <td>ML-04 Data Contract</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w03_data_contract.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w03_data_contract.ipynb</code></a></td>
+                <td>Grain checks, sentinel-0 audit, patterned missingness, and rate anomalies</td>
+              </tr>
+              <tr>
+                <td>ML-05 Leakage Audit</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w03_feature_leakage_check.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w03_feature_leakage_check.ipynb</code></a></td>
+                <td>Tier-1 vs. Tier-2 partitioning, guard tests, and deliberate-leak check</td>
+              </tr>
+              <tr>
+                <td>ML-06 Signal Audit</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w04_signal_audit.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w04_signal_audit.ipynb</code></a></td>
+                <td>Hypothesis tests across all 6 signals with <code>n &gt;= 50</code> floors and verdicts</td>
+              </tr>
+              <tr>
+                <td>ML-07 Rule Baseline</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w04_baseline_score.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w04_baseline_score.ipynb</code></a></td>
+                <td>Fixed-threshold baseline implementation and Top-20 / Top-50 weak picks</td>
+              </tr>
+              <tr>
+                <td>ML-08 Modeling Lane</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w05_model.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w05_model.ipynb</code></a></td>
+                <td>Split-isolated LR/RF pipelines, ablation, and Hybrid (70/30) lock-in</td>
+              </tr>
+              <tr>
+                <td>ML-09 Validation Audit</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w06_validation_audit.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w06_validation_audit.ipynb</code></a></td>
+                <td><code>StratifiedGroupKFold</code> vs. <code>StratifiedKFold</code> inflation &amp; batch FP audit</td>
+              </tr>
+              <tr>
+                <td>ML-10 Action Playbook</td>
+                <td><a href="https://github.com/CloversXisel/Flyrank-Internship2026/blob/main/work/notebooks/w07_action_playbook.ipynb" target="_blank" rel="noopener noreferrer"><code>work/notebooks/w07_action_playbook.ipynb</code></a></td>
+                <td>Archetype &rarr; Action economics, No-Go list, triggers, and JSON export</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 9: ACKNOWLEDGMENTS & DATA CREDIT -->
+      <footer id="acknowledgments" class="paper-footer" aria-labelledby="ack-heading">
+        <h2 id="ack-heading"><span class="sec-num">9</span>Acknowledgments &amp; Data Credit</h2>
+        <p class="credit-line">
+          Built on the <a href="https://flyrank.ai" target="_blank" rel="noopener noreferrer">FlyRank ML Internship dataset</a>.
+        </p>
+        <p class="footer-note">
+          All analyses use pseudonymized identifiers (<code>content_id</code>, <code>client_id</code>) and aggregated metrics strictly in accordance with <code>DATA_USE.md</code>. No raw client names, domains, URLs, titles, or search queries appear in this publication or its repository artifacts. Code is licensed under MIT; data usage remains governed by <code>DATA_USE.md</code>.
+        </p>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    function copyReproCommand(button) {
+      var text = document.getElementById("repro-commands").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          button.textContent = "Copied";
+          setTimeout(function () { button.textContent = "Copy commands"; }, 1800);
+        });
+      }
+    }
+  </script>
+</body>
+</html>

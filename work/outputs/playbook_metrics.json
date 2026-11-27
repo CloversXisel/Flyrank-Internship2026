@@ -1,0 +1,53 @@
+{
+  "queue_rows": 30000,
+  "scoring_mode": "hybrid_70_30",
+  "model_weight": 0.7,
+  "baseline_weight": 0.3,
+  "confidence_tier_counts": {
+    "High": 7067,
+    "Medium": 8809,
+    "Low": 14124
+  },
+  "suggested_action_counts": {
+    "monitor": 13298,
+    "refresh": 8547,
+    "refresh_and_review_ctr": 5775,
+    "refresh_and_review_engagement": 2333,
+    "expand_and_refresh": 47
+  },
+  "confidence_x_action": {
+    "monitor": {
+      "High": 1,
+      "Medium": 12,
+      "Low": 13285
+    },
+    "refresh": {
+      "High": 1390,
+      "Medium": 6766,
+      "Low": 391
+    },
+    "refresh_and_review_ctr": {
+      "High": 5040,
+      "Medium": 661,
+      "Low": 74
+    },
+    "refresh_and_review_engagement": {
+      "High": 620,
+      "Medium": 1342,
+      "Low": 371
+    },
+    "expand_and_refresh": {
+      "High": 16,
+      "Medium": 28,
+      "Low": 3
+    }
+  },
+  "monitor_snapshot": {
+    "queue_rows": 30000,
+    "high_confidence_share": 0.2356,
+    "low_confidence_share": 0.4708,
+    "disagreement_rate": 0.3402,
+    "median_top50_impressions": 14224.5,
+    "median_top50_completeness": 1.0
+  }
+}
