@@ -35,4 +35,3 @@ __pycache__/
 venv/
 .env
 
-data/raw/content_refresh_anonymized.csv
